@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ตกปลาใต้แสงจันทร์ (Moonlight Fisher)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* ตั้งค่าฟอนต์และป้องกันการเลือกข้อความ */
+        body {
+            font-family: 'Mali', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #160c24;
+            color: #fdf4ff;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        .font-pixel {
+            font-family: 'Silkscreen', 'Mali', sans-serif;
+        }
+
+        /* กรอบสไตล์โกธิคโลลิต้าแฟนตาซี */
+        .gothic-panel {
+            background: linear-gradient(160deg, rgba(46, 22, 74, 0.92), rgba(26, 12, 46, 0.96));
+            border: 3px solid #d8b4fe;
+            box-shadow: 0 0 0 2px #4c1d95, 0 12px 32px rgba(0, 0, 0, 0.65), inset 0 0 20px rgba(240, 171, 252, 0.15);
+            backdrop-filter: blur(8px);
+        }
+
+        /* ปุ่มสไตล์พิกเซลแฟนตาซี */
+        .btn-magic {
+            background: linear-gradient(180deg, #a855f7 0%, #6b21a8 100%);
+            border: 2px solid #f5d0fe;
+            box-shadow: 0 4px 0 #3b0764, 0 6px 16px rgba(168, 85, 247, 0.45);
+            transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+        }
+        .btn-magic:hover {
+            filter: brightness(1.12);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 #3b0764, 0 10px 20px rgba(217, 70, 239, 0.5);
+        }
+        .btn-magic:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #3b0764, 0 3px 8px rgba(168, 85, 247, 0.4);
+        }
+
+        .btn-pink {
+            background: linear-gradient(180deg, #f472b6 0%, #be185d 100%);
+            border: 2px solid #fce7f3;
+            box-shadow: 0 4px 0 #500724, 0 6px 16px rgba(244, 114, 182, 0.45);
+        }
+        .btn-pink:hover {
+            filter: brightness(1.1);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 #500724, 0 10px 20px rgba(244, 114, 182, 0.55);
+        }
+        .btn-pink:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #500724;
+        }
+
+        /* การแสดงผล Canvas แบบ Pixel Art คมชัด */
+        #gameCanvas {
+            image-rendering: -moz-crisp-edges;
+            image-rendering: -webkit-crisp-edges;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatSlow 3.5s ease-in-out infinite;
+        }
+
+        @keyframes shimmer {
+            0%, 100% { text-shadow: 0 0 10px #f0abfc, 0 0 20px #a855f7, 2px 2px 0 #3b0764; }
+            50% { text-shadow: 0 0 18px #fbcfe8, 0 0 32px #e879f9, 2px 2px 0 #3b0764; }
+        }
+        .title-glow {
+            animation: shimmer 3s ease-in-out infinite;
+        }
+
+        /* Progress Bar ลายแสงจันทร์ */
+        .progress-track {
+            background: rgba(15, 7, 28, 0.85);
+            border: 2px solid #c084fc;
+            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7);
+        }
+        .progress-fill {
+            background: linear-gradient(90deg, #e879f9, #f472b6, #fde047);
+            box-shadow: 0 0 12px rgba(244, 114, 182, 0.7);
+            transition: width 0.25s ease-out;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen relative flex items-center justify-center">
+
+    <!-- พื้นที่ Canvas เต็มหน้าจอ -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- ปุ่มเปิด/ปิดเสียงมุมขวาบน (แสดงตลอด) -->
+    <div class="fixed top-3 right-3 z-40 flex items-center gap-2">
+        <button id="soundToggleBtn" onclick="toggleSound()" class="gothic-panel rounded-full px-3.5 py-2 text-sm font-bold text-pink-100 hover:bg-purple-900/90 transition flex items-center gap-1.5 cursor-pointer" title="เปิด/ปิดเสียง">
+            <span id="soundIcon">🔊</span>
+            <span id="soundText" class="hidden sm:inline">เสียง: เปิด</span>
+        </button>
+    </div>
+
+    <!-- ==================== HUD ระหว่างเล่นเกม ==================== -->
+    <div id="gameHud" class="fixed top-0 left-0 right-0 z-30 pointer-events-none hidden p-2 sm:p-4">
+        <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <!-- ซ้าย: ข้อมูลด่านและคะแนน -->
+            <div class="gothic-panel rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 pointer-events-auto flex items-center gap-3 sm:gap-5">
+                <div>
+                    <div id="hudStageName" class="text-xs sm:text-sm font-bold text-fuchsia-200 leading-tight">ด่าน 1: สระกุหลาบยามเย็น</div>
+                    <div class="flex items-center gap-2 mt-1">
+                        <span class="text-xs text-pink-200 font-bold">คะแนน:</span>
+                        <span id="hudScore" class="font-pixel text-sm sm:text-base text-yellow-300 font-bold">0</span>
+                        <span class="text-xs text-purple-200">/ <span id="hudTarget">150</span></span>
+                    </div>
+                    <!-- แถบความคืบหน้าคะแนน -->
+                    <div class="progress-track w-36 sm:w-48 h-2.5 rounded-full overflow-hidden mt-1">
+                        <div id="hudProgressBar" class="progress-fill h-full rounded-full" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div class="border-l border-purple-400/40 pl-3 sm:pl-4 text-center">
+                    <div class="text-[11px] text-purple-200">เวลา</div>
+                    <div id="hudTimer" class="font-pixel text-lg sm:text-2xl text-pink-200 font-bold leading-none mt-0.5">45</div>
+                </div>
+            </div>
+
+            <!-- ขวา: ปุ่มหยุดและกลับหน้าหลัก (เว้นที่ให้ปุ่มเสียง) -->
+            <div class="flex items-center gap-2 pointer-events-auto mr-14 sm:mr-28">
+                <button onclick="togglePause()" class="gothic-panel rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-purple-100 hover:text-yellow-200 transition cursor-pointer">
+                    ⏸ หยุด
+                </button>
+                <button onclick="returnToMenu()" class="gothic-panel rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-pink-200 hover:text-white transition cursor-pointer">
+                    🏠 หน้าหลัก
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- คำใบ้การควบคุมด้านล่างจอขณะเล่น -->
+    <div id="controlHint" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none hidden">
+        <div class="bg-purple-950/75 border border-purple-300/50 rounded-full px-4 py-1 text-xs sm:text-sm text-pink-100 shadow-lg backdrop-blur-sm">
+            ✨ แตะหน้าจอ / คลิก / กด Spacebar เพื่อปล่อยเบ็ดตกปลา
+        </div>
+    </div>
+
+    <!-- ==================== หน้าเข้าเกม (Main Menu) ==================== -->
+    <div id="mainMenuOverlay" class="fixed inset-0 z-30 flex flex-col items-center justify-between py-6 px-4 pointer-events-none">
+        <!-- ส่วนหัว: ชื่อเกม -->
+        <div class="text-center mt-2 sm:mt-4 animate-float">
+            <div class="inline-block bg-purple-950/70 border border-pink-300/60 rounded-full px-4 py-1 text-xs sm:text-sm text-pink-200 mb-2 shadow-md">
+                🌙 เกมตกปลาพิกเซลแฟนตาซี 5 ด่าน 🌹
+            </div>
+            <h1 class="text-3xl sm:text-5xl md:text-6xl font-bold text-white title-glow tracking-wide">
+                ตกปลาใต้แสงจันทร์
+            </h1>
+            <p class="font-pixel text-xs sm:text-base text-fuchsia-200 mt-1 tracking-widest drop-shadow">
+                MOONLIGHT FISHER
+            </p>
+        </div>
+
+        <!-- ส่วนล่าง: ปุ่มเมนู (เว้นพื้นที่ตรงกลางให้เห็นตัวละครหลักบนท่าน้ำชัดๆ) -->
+        <div class="gothic-panel rounded-3xl p-4 sm:p-6 w-full max-w-md pointer-events-auto mb-2 sm:mb-4 text-center">
+            <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                <button onclick="startStage(0)" class="btn-pink rounded-2xl px-6 py-3.5 text-base sm:text-lg font-bold text-white flex-1 cursor-pointer">
+                    ▶ เริ่มเกม
+                </button>
+                <button onclick="openStageSelect()" class="btn-magic rounded-2xl px-6 py-3.5 text-base sm:text-lg font-bold text-white flex-1 cursor-pointer">
+                    ✦ เลือกด่าน (5 ด่าน)
+                </button>
+            </div>
+            <div class="mt-3 text-xs text-purple-200/90 flex items-center justify-center gap-4">
+                <span>🏆 คะแนนสูงสุดรวม: <strong id="menuBestScore" class="text-yellow-300">0</strong></span>
+                <span>•</span>
+                <span>ด่านที่ปลดล็อก: <strong id="menuUnlocked" class="text-pink-300">5/5</strong></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== หน้าเลือกด่าน (Stage Select Modal) ==================== -->
+    <div id="stageSelectModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="gothic-panel rounded-3xl p-5 sm:p-7 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-purple-400/40 pb-3 mb-4">
+                <h2 class="text-xl sm:text-2xl font-bold text-pink-200">🌙 เลือกด่านผจญภัย</h2>
+                <button onclick="closeStageSelect()" class="bg-purple-900/80 hover:bg-purple-800 border border-purple-300/60 rounded-xl px-3 py-1 text-sm font-bold text-white cursor-pointer">
+                    ✕ ปิด
+                </button>
+            </div>
+            <div id="stageCardsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <!-- การ์ดด่านจะถูกสร้างด้วย JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== หน้าหยุดชั่วคราว (Pause Modal) ==================== -->
+    <div id="pauseModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="gothic-panel rounded-3xl p-6 w-full max-w-sm text-center">
+            <h2 class="text-2xl font-bold text-fuchsia-200 mb-2">⏸ หยุดพักชั่วคราว</h2>
+            <p class="text-sm text-purple-200 mb-6">พักหายใจสักนิด แล้วกลับไปตกปลาต่อกันเถอะ!</p>
+            <div class="flex flex-col gap-3">
+                <button onclick="togglePause()" class="btn-pink rounded-2xl py-3 font-bold text-white cursor-pointer">▶ เล่นต่อ</button>
+                <button onclick="restartStage()" class="btn-magic rounded-2xl py-3 font-bold text-white cursor-pointer">↻ เริ่มด่านนี้ใหม่</button>
+                <button onclick="returnToMenu()" class="bg-purple-950/90 border border-purple-300/50 hover:bg-purple-900 rounded-2xl py-3 font-bold text-pink-200 cursor-pointer">🏠 กลับหน้าหลัก</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== หน้าจบด่าน / ชนะ / หมดเวลา (Result Modal) ==================== -->
+    <div id="resultModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+        <div class="gothic-panel rounded-3xl p-6 sm:p-8 w-full max-w-md text-center">
+            <div id="resultIcon" class="text-5xl mb-2 animate-float">🌟</div>
+            <h2 id="resultTitle" class="text-2xl sm:text-3xl font-bold text-yellow-200 mb-2">ผ่านด่าน!</h2>
+            <div id="resultStars" class="text-3xl mb-3 tracking-widest">⭐⭐⭐</div>
+            <p id="resultMessage" class="text-sm sm:text-base text-purple-100 mb-5 leading-relaxed">
+                คุณทำคะแนนได้ยอดเยี่ยมมาก!
+            </p>
+            <div class="bg-purple-950/75 border border-purple-400/40 rounded-2xl p-3.5 mb-5 flex justify-around text-sm">
+                <div>
+                    <div class="text-purple-300 text-xs">คะแนนด่านนี้</div>
+                    <div id="resultScore" class="font-pixel text-xl text-yellow-300 font-bold">0</div>
+                </div>
+                <div class="border-l border-purple-400/30"></div>
+                <div>
+                    <div class="text-purple-300 text-xs">เป้าหมาย</div>
+                    <div id="resultTarget" class="font-pixel text-xl text-pink-200 font-bold">150</div>
+                </div>
+                <div class="border-l border-purple-400/30"></div>
+                <div>
+                    <div class="text-purple-300 text-xs">คะแนนรวม</div>
+                    <div id="resultTotalScore" class="font-pixel text-xl text-fuchsia-300 font-bold">0</div>
+                </div>
+            </div>
+            <div id="resultButtons" class="flex flex-col sm:flex-row gap-3 justify-center">
+                <!-- ปุ่มจะถูกจัดการด้วย JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =====================================================================
+           ระบบเสียงเอฟเฟกต์ (Web Audio API) - ไม่ต้องใช้ไฟล์เสียงภายนอก
+           ===================================================================== */
+        let audioCtx = null;
+        let soundEnabled = true;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playTone(freq, type, duration, vol = 0.12, slideFreq = null) {
+            if (!soundEnabled || !audioCtx) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                if (slideFreq) {
+                    osc.frequency.exponentialRampToValueAtTime(slideFreq, audioCtx.currentTime + duration);
+                }
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        const SFX = {
+            click: () => playTone(520, 'triangle', 0.08, 0.08, 720),
+            cast: () => playTone(400, 'sine', 0.18, 0.1, 180),
+            catchSmall: () => {
+                playTone(523, 'triangle', 0.12, 0.12);
+                setTimeout(() => playTone(659, 'triangle', 0.16, 0.12), 70);
+            },
+            catchRare: () => {
+                playTone(587, 'sine', 0.1, 0.12);
+                setTimeout(() => playTone(784, 'sine', 0.1, 0.12), 70);
+                setTimeout(() => playTone(1046, 'triangle', 0.25, 0.14), 140);
+            },
+            catchTrash: () => playTone(180, 'sawtooth', 0.22, 0.09, 95),
+            win: () => {
+                [523, 659, 784, 1046].forEach((n, i) => {
+                    setTimeout(() => playTone(n, 'triangle', 0.24, 0.13), i * 110);
+                });
+            },
+            lose: () => {
+                [392, 349, 311, 261].forEach((n, i) => {
+                    setTimeout(() => playTone(n, 'sine', 0.25, 0.11), i * 130);
+                });
+            }
+        };
+
+        function toggleSound() {
+            initAudio();
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';
+            document.getElementById('soundText').textContent = soundEnabled ? 'เสียง: เปิด' : 'เสียง: ปิด';
+            if (soundEnabled) SFX.click();
+        }
+
+        /* =====================================================================
+           ข้อมูล 5 ด่าน (Stages Configuration)
+           ===================================================================== */
+        const STAGES = [
+            {
+                id: 1,
+                name: "สระกุหลาบยามเย็น",
+                eng: "Rose Pond",
+                target: 150,
+                time: 45,
+                skyTop: "#4c1d6e",
+                skyMid: "#a21caf",
+                skyBot: "#f472b6",
+                waterTop: "#581c87",
+                waterBot: "#240a3b",
+                moonColor: "#fef08a",
+                speedMult: 1.0,
+                theme: "rose",
+                desc: "สระน้ำสีชมพูยามเย็น เหมาะสำหรับเริ่มต้น",
+                spawnWeights: { pink: 45, purple: 25, silver: 12, star: 5, chest: 3, crown: 0, trash: 10 }
+            },
+            {
+                id: 2,
+                name: "ลำธารแสงจันทร์",
+                eng: "Moonlight Stream",
+                target: 250,
+                time: 50,
+                skyTop: "#1e1b4b",
+                skyMid: "#4338ca",
+                skyBot: "#a855f7",
+                waterTop: "#312e81",
+                waterBot: "#120f2d",
+                moonColor: "#fdf4ff",
+                speedMult: 1.2,
+                theme: "stream",
+                desc: "ลำธารใต้แสงจันทร์สว่างไสว ปลาเงินเริ่มปรากฏ",
+                spawnWeights: { pink: 34, purple: 28, silver: 20, star: 6, chest: 4, crown: 0, trash: 8 }
+            },
+            {
+                id: 3,
+                name: "สวนคริสตัล",
+                eng: "Crystal Garden",
+                target: 380,
+                time: 55,
+                skyTop: "#2e1065",
+                skyMid: "#701a75",
+                skyBot: "#e879f9",
+                waterTop: "#4a044e",
+                waterBot: "#180524",
+                moonColor: "#fbcfe8",
+                speedMult: 1.38,
+                theme: "crystal",
+                desc: "เสาหินโค้งและกลีบดอกไม้ มีปลาดาวทองคำให้ค้นหา",
+                spawnWeights: { pink: 25, purple: 28, silver: 22, star: 11, chest: 6, crown: 1, trash: 7 }
+            },
+            {
+                id: 4,
+                name: "ทะเลสาบดารา",
+                eng: "Starlight Lake",
+                target: 500,
+                time: 60,
+                skyTop: "#0f172a",
+                skyMid: "#3b0764",
+                skyBot: "#c084fc",
+                waterTop: "#1e1b4b",
+                waterBot: "#090418",
+                moonColor: "#fef9c3",
+                speedMult: 1.55,
+                theme: "star",
+                desc: "ท้องฟ้าเต็มไปด้วยดวงดาว ปลามงกุฎเริ่มว่ายผ่าน",
+                spawnWeights: { pink: 18, purple: 22, silver: 24, star: 15, chest: 8, crown: 6, trash: 7 }
+            },
+            {
+                id: 5,
+                name: "วิหารจันทรา",
+                eng: "Lunar Sanctuary",
+                target: 700,
+                time: 70,
+                skyTop: "#090418",
+                skyMid: "#4c1d95",
+                skyBot: "#f0abfc",
+                waterTop: "#2e1065",
+                waterBot: "#0a0314",
+                moonColor: "#fef08a",
+                speedMult: 1.75,
+                theme: "sanctuary",
+                desc: "ด่านสุดท้ายสุดอลังการ! ตามหาปลาในตำนานแห่งจันทรา",
+                spawnWeights: { pink: 12, purple: 18, silver: 22, star: 18, chest: 10, crown: 14, trash: 6 }
+            }
+        ];
+
+        /* ข้อมูลปลาและสิ่งของในน้ำ */
+        const FISH_TYPES = {
+            pink:   { name: "ปลาจิ๋วสีชมพู",      score: 20,  radius: 16, speed: 55,  weight: 0.7, color: "#f9a8d4" },
+            purple: { name: "ปลาคริสตัลม่วง",    score: 40,  radius: 19, speed: 75,  weight: 1.0, color: "#c084fc" },
+            silver: { name: "ปลาเงินแสงจันทร์",  score: 60,  radius: 22, speed: 95,  weight: 1.2, color: "#e0e7ff" },
+            star:   { name: "ปลาดาวทองคำ",       score: 100, radius: 20, speed: 68,  weight: 1.1, color: "#fde047" },
+            chest:  { name: "หีบสมบัติจิ๋ว",      score: 120, radius: 22, speed: 35,  weight: 1.8, color: "#fbbf24" },
+            crown:  { name: "ปลามงกุฎจันทรา",    score: 180, radius: 25, speed: 125, weight: 1.5, color: "#f5d0fe" },
+            trash:  { name: "รองเท้าเก่า",        score: -20, radius: 18, speed: 32,  weight: 2.2, color: "#78716c" }
+        };
+
+        /* =====================================================================
+           ตัวแปรหลักของเกม (Game State)
+           ===================================================================== */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // โหลดคะแนนสูงสุดจาก localStorage
+        let bestTotalScore = parseInt(localStorage.getItem('moonlight_fisher_best') || '0', 10);
+        document.getElementById('menuBestScore').textContent = bestTotalScore;
+
+        let gameState = 'MENU'; // MENU, PLAYING, PAUSED, STAGE_CLEAR, GAME_OVER, VICTORY
+        let currentStageIndex = 0;
+        let score = 0;
+        let totalScore = 0;
+        let timeLeft = 45;
+        let timerInterval = null;
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let waterSurfaceY = 0;
+        let timeAccum = 0;
+        let lastFrameTime = 0;
+
+        // ระบบเบ็ดตกปลา
+        const hook = {
+            state: 'SWING', // SWING, CASTING, REELING
+            angle: 0,
+            swingDir: 1,
+            swingSpeed: 1.85,
+            length: 48,
+            baseLength: 48,
+            maxLength: 520,
+            originX: 0,
+            originY: 0,
+            x: 0,
+            y: 0,
+            caughtFish: null
+        };
+
+        let fishes = [];
+        let petals = [];
+        let stars = [];
+        let floatingTexts = [];
+        let particles = [];
+
+        /* =====================================================================
+           การตั้งค่าขนาดหน้าจอ (Responsive Canvas)
+           ===================================================================== */
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+            ctx.imageSmoothingEnabled = false;
+
+            // ตำแหน่งผิวน้ำ (ด้านบน 38% เป็นท้องฟ้าและท่าเรือ)
+            waterSurfaceY = Math.max(210, Math.min(height * 0.40, 310));
+            hook.maxLength = Math.max(height - waterSurfaceY + 20, Math.hypot(width * 0.48, height - waterSurfaceY));
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        /* =====================================================================
+           สร้างเอฟเฟกต์ฉากหลัง (ดวงดาว & กลีบกุหลาบม่วง)
+           ===================================================================== */
+        function initAmbient() {
+            stars = [];
+            for (let i = 0; i < 65; i++) {
+                stars.push({
+                    x: Math.random() * width,
+                    y: Math.random() * (waterSurfaceY - 20),
+                    size: Math.random() > 0.75 ? 3 : 2,
+                    phase: Math.random() * Math.PI * 2,
+                    speed: 1.5 + Math.random() * 2.5
+                });
+            }
+
+            petals = [];
+            for (let i = 0; i < 24; i++) {
+                petals.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    vx: 14 + Math.random() * 18,
+                    vy: 18 + Math.random() * 22,
+                    size: 4 + Math.random() * 4,
+                    angle: Math.random() * Math.PI * 2,
+                    color: Math.random() > 0.5 ? '#d8b4fe' : (Math.random() > 0.5 ? '#f472b6' : '#a855f7')
+                });
+            }
+        }
+        initAmbient();
+
+        /* =====================================================================
+           การจัดการปลาในแต่ละด่าน
+           ===================================================================== */
+        function pickFishType(stage) {
+            const w = stage.spawnWeights;
+            const total = Object.values(w).reduce((a, b) => a + b, 0);
+            let r = Math.random() * total;
+            for (const [key, val] of Object.entries(w)) {
+                r -= val;
+                if (r <= 0) return key;
+            }
+            return 'pink';
+        }
+
+        function spawnFish(stage, randomX = false) {
+            const typeKey = pickFishType(stage);
+            const info = FISH_TYPES[typeKey];
+            const dir = Math.random() > 0.5 ? 1 : -1;
+            const minY = waterSurfaceY + 55;
+            const maxY = height - 45;
+            const y = minY + Math.random() * Math.max(80, maxY - minY);
+            const x = randomX ? Math.random() * width : (dir === 1 ? -40 : width + 40);
+
+            fishes.push({
+                type: typeKey,
+                x,
+                y,
+                baseY: y,
+                dir,
+                speed: info.speed * stage.speedMult * (0.85 + Math.random() * 0.3),
+                radius: info.radius,
+                score: info.score,
+                weight: info.weight,
+                wobblePhase: Math.random() * Math.PI * 2
+            });
+        }
+
+        function populateFishes(stage) {
+            fishes = [];
+            const count = 9 + stage.id;
+            for (let i = 0; i < count; i++) {
+                spawnFish(stage, true);
+            }
+        }
+
+        /* =====================================================================
+           เอฟเฟกต์ตัวเลขคะแนนลอย & พลุพิกเซล
+           ===================================================================== */
+        function addFloatingText(x, y, text, color) {
+            floatingTexts.push({ x, y, text, color, life: 1.15, maxLife: 1.15 });
+        }
+
+        function addBurstParticles(x, y, color, count = 12) {
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + Math.random() * 0.3;
+                const spd = 60 + Math.random() * 110;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * spd,
+                    vy: Math.sin(angle) * spd,
+                    size: Math.random() > 0.5 ? 5 : 3,
+                    color,
+                    life: 0.55 + Math.random() * 0.3
+                });
+            }
+        }
+
+        /* =====================================================================
+           การควบคุมเกม (Control & UI Flow)
+           ===================================================================== */
+        function triggerCast() {
+            if (gameState !== 'PLAYING') return;
+            initAudio();
+            if (hook.state === 'SWING') {
+                hook.state = 'CASTING';
+                SFX.cast();
+            } else if (hook.state === 'CASTING') {
+                // ผู้เล่นกดซ้ำเพื่อดึงเบ็ดกลับได้ทันที
+                hook.state = 'REELING';
+            }
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+            if (gameState === 'PLAYING') {
+                e.preventDefault();
+                triggerCast();
+            }
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                if (gameState === 'PLAYING') {
+                    e.preventDefault();
+                    triggerCast();
+                }
+            } else if (e.code === 'Escape') {
+                if (gameState === 'PLAYING' || gameState === 'PAUSED') {
+                    togglePause();
+                }
+            }
+        });
+
+        function updateHud() {
+            const stage = STAGES[currentStageIndex];
+            document.getElementById('hudStageName').textContent = `ด่าน ${stage.id}: ${stage.name}`;
+            document.getElementById('hudScore').textContent = score;
+            document.getElementById('hudTarget').textContent = stage.target;
+            document.getElementById('hudTimer').textContent = Math.max(0, Math.ceil(timeLeft));
+            const pct = Math.min(100, Math.max(0, (score / stage.target) * 100));
+            document.getElementById('hudProgressBar').style.width = `${pct}%`;
+        }
+
+        function startStage(index, keepTotalScore = false) {
+            initAudio();
+            SFX.click();
+            currentStageIndex = index;
+            const stage = STAGES[index];
+            score = 0;
+            if (!keepTotalScore) totalScore = 0;
+            timeLeft = stage.time;
+
+            hook.state = 'SWING';
+            hook.angle = 0;
+            hook.length = hook.baseLength;
+            hook.caughtFish = null;
+
+            floatingTexts = [];
+            particles = [];
+            populateFishes(stage);
+
+            gameState = 'PLAYING';
+            document.getElementById('mainMenuOverlay').classList.add('hidden');
+            document.getElementById('stageSelectModal').classList.add('hidden');
+            document.getElementById('resultModal').classList.add('hidden');
+            document.getElementById('pauseModal').classList.add('hidden');
+            document.getElementById('gameHud').classList.remove('hidden');
+            document.getElementById('controlHint').classList.remove('hidden');
+
+            updateHud();
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (gameState !== 'PLAYING') return;
+                timeLeft -= 0.1;
+                if (timeLeft <= 0) {
+                    timeLeft = 0;
+                    updateHud();
+                    finishStage();
+                } else {
+                    updateHud();
+                }
+            }, 100);
+        }
+
+        function restartStage() {
+            startStage(currentStageIndex, true);
+        }
+
+        function togglePause() {
+            if (gameState === 'PLAYING') {
+                gameState = 'PAUSED';
+                SFX.click();
+                document.getElementById('pauseModal').classList.remove('hidden');
+                document.getElementById('pauseModal').classList.add('flex');
+            } else if (gameState === 'PAUSED') {
+                gameState = 'PLAYING';
+                SFX.click();
+                document.getElementById('pauseModal').classList.add('hidden');
+                document.getElementById('pauseModal').classList.remove('flex');
+            }
+        }
+
+        function returnToMenu() {
+            initAudio();
+            SFX.click();
+            clearInterval(timerInterval);
+            gameState = 'MENU';
+            hook.state = 'SWING';
+            hook.angle = 0;
+            hook.length = hook.baseLength;
+            hook.caughtFish = null;
+
+            document.getElementById('gameHud').classList.add('hidden');
+            document.getElementById('controlHint').classList.add('hidden');
+            document.getElementById('pauseModal').classList.add('hidden');
+            document.getElementById('pauseModal').classList.remove('flex');
+            document.getElementById('resultModal').classList.add('hidden');
+            document.getElementById('resultModal').classList.remove('flex');
+            document.getElementById('mainMenuOverlay').classList.remove('hidden');
+            document.getElementById('menuBestScore').textContent = bestTotalScore;
+        }
+
+        function openStageSelect() {
+            initAudio();
+            SFX.click();
+            const container = document.getElementById('stageCardsContainer');
+            container.innerHTML = '';
+            STAGES.forEach((stage, idx) => {
+                const card = document.createElement('button');
+                card.className = "text-left bg-purple-950/80 hover:bg-purple-900/95 border-2 border-purple-300/60 hover:border-pink-300 rounded-2xl p-3.5 transition transform hover:-translate-y-1 cursor-pointer flex flex-col gap-1";
+                card.onclick = () => startStage(idx, false);
+                card.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="font-pixel text-xs text-yellow-300 bg-purple-900/90 px-2 py-0.5 rounded-full">ด่าน ${stage.id}</span>
+                        <span class="text-xs text-pink-200 font-bold">⏱ ${stage.time} วิ</span>
+                    </div>
+                    <div class="text-base font-bold text-white mt-0.5">${stage.name}</div>
+                    <div class="text-xs text-purple-200/90 leading-snug">${stage.desc}</div>
+                    <div class="text-xs text-fuchsia-300 font-bold mt-1">🎯 เป้าหมาย: ${stage.target} คะแนน</div>
+                `;
+                container.appendChild(card);
+            });
+            const modal = document.getElementById('stageSelectModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeStageSelect() {
+            SFX.click();
+            const modal = document.getElementById('stageSelectModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function finishStage() {
+            clearInterval(timerInterval);
+            const stage = STAGES[currentStageIndex];
+            const passed = score >= stage.target;
+            const modal = document.getElementById('resultModal');
+            const btns = document.getElementById('resultButtons');
+
+            if (passed) {
+                totalScore += score;
+                if (totalScore > bestTotalScore) {
+                    bestTotalScore = totalScore;
+                    localStorage.setItem('moonlight_fisher_best', String(bestTotalScore));
+                }
+                SFX.win();
+
+                // คำนวณดาว 1-3 ดวง
+                let starsCount = 1;
+                if (score >= stage.target * 1.4 || timeLeft >= 15) starsCount = 3;
+                else if (score >= stage.target * 1.15 || timeLeft >= 8) starsCount = 2;
+
+                document.getElementById('resultStars').textContent = '⭐'.repeat(starsCount) + '☆'.repeat(3 - starsCount);
+
+                if (currentStageIndex === STAGES.length - 1) {
+                    // ผ่านครบด่าน 5!
+                    gameState = 'VICTORY';
+                    document.getElementById('resultIcon').textContent = '👑';
+                    document.getElementById('resultTitle').textContent = 'ยินดีด้วย!';
+                    document.getElementById('resultMessage').textContent = 'คุณคือปรมาจารย์นักตกปลาแห่งแสงจันทร์! ผ่านครบทั้ง 5 ด่านอย่างสง่างาม';
+                    btns.innerHTML = `
+                        <button onclick="returnToMenu()" class="btn-pink rounded-2xl px-6 py-3 font-bold text-white flex-1 cursor-pointer">🏠 กลับหน้าหลัก</button>
+                    `;
+                } else {
+                    gameState = 'STAGE_CLEAR';
+                    document.getElementById('resultIcon').textContent = '✨';
+                    document.getElementById('resultTitle').textContent = `ผ่านด่าน ${stage.id}!`;
+                    document.getElementById('resultMessage').textContent = `ยอดเยี่ยมมาก! พร้อมออกเดินทางไป "${STAGES[currentStageIndex + 1].name}" แล้วหรือยัง?`;
+                    btns.innerHTML = `
+                        <button onclick="startStage(${currentStageIndex + 1}, true)" class="btn-pink rounded-2xl px-5 py-3 font-bold text-white flex-1 cursor-pointer">▶ ด่านถัดไป</button>
+                        <button onclick="returnToMenu()" class="bg-purple-950/90 border border-purple-300/60 hover:bg-purple-900 rounded-2xl px-5 py-3 font-bold text-pink-200 flex-1 cursor-pointer">🏠 กลับหน้าหลัก</button>
+                    `;
+                }
+            } else {
+                gameState = 'GAME_OVER';
+                SFX.lose();
+                document.getElementById('resultIcon').textContent = '🌙';
+                document.getElementById('resultTitle').textContent = 'หมดเวลา!';
+                document.getElementById('resultStars').textContent = '☆☆☆';
+                document.getElementById('resultMessage').textContent = `ขาดอีกนิดเดียวเอง (${stage.target - score} คะแนน) ลองใหม่อีกครั้งนะ!`;
+                btns.innerHTML = `
+                    <button onclick="restartStage()" class="btn-pink rounded-2xl px-5 py-3 font-bold text-white flex-1 cursor-pointer">↻ ลองอีกครั้ง</button>
+                    <button onclick="returnToMenu()" class="bg-purple-950/90 border border-purple-300/60 hover:bg-purple-900 rounded-2xl px-5 py-3 font-bold text-pink-200 flex-1 cursor-pointer">🏠 กลับหน้าหลัก</button>
+                `;
+            }
+
+            document.getElementById('resultScore').textContent = score;
+            document.getElementById('resultTarget').textContent = stage.target;
+            document.getElementById('resultTotalScore').textContent = totalScore;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        /* =====================================================================
+           ฟังก์ชันวาดกราฟิกแบบ PIXEL ART บน Canvas
+           ===================================================================== */
+        function px(x, y, w, h, color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+        }
+
+        // วาดพระจันทร์เสี้ยวพิกเซล
+        function drawCrescentMoon(cx, cy, r, color, skyColor) {
+            ctx.save();
+            // แสงฟุ้งรอบจันทร์
+            const glow = ctx.createRadialGradient(cx, cy, r * 0.4, cx, cy, r * 2.4);
+            glow.addColorStop(0, 'rgba(250, 232, 255, 0.35)');
+            glow.addColorStop(1, 'rgba(250, 232, 255, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r * 2.4, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = skyColor;
+            ctx.beginPath();
+            ctx.arc(cx + r * 0.42, cy - r * 0.25, r * 0.85, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // วาดตัวละครหลัก (จิบิผมม่วงไล่ชมพู ชุดโกธิคโลลิต้า โบว์พระจันทร์เสี้ยว ตามภาพต้นฉบับ)
+        function drawHeroine(cx, pierTopY, t) {
+            const p = 3; // ขนาดพิกเซลต่อ 1 บล็อก
+            const bob = Math.sin(t * 2.8) * 2.5;
+            const hairSway = Math.sin(t * 2.2) * 2;
+            const ox = Math.round(cx);
+            const oy = Math.round(pierTopY - 82 + bob);
+
+            // ผมยาวด้านหลัง (ไล่สีจากม่วงเข้มไปชมพูหวาน)
+            px(ox - 10 * p + hairSway, oy + 2 * p, 20 * p, 14 * p, "#3b1559");
+            px(ox - 11 * p + hairSway, oy + 12 * p, 22 * p, 8 * p, "#5b2178");
+            px(ox - 12 * p + hairSway * 1.4, oy + 18 * p, 24 * p, 6 * p, "#9d4edd");
+            px(ox - 11 * p + hairSway * 1.7, oy + 22 * p, 22 * p, 5 * p, "#e879f9");
+            px(ox - 10 * p + hairSway * 2,   oy + 25 * p, 20 * p, 3 * p, "#f9a8d4");
+
+            // ชุดเดรสโกธิคโลลิต้า (ลาเวนเดอร์ & ม่วงเข้มมีระบายลูกไม้)
+            px(ox - 6 * p, oy + 16 * p, 12 * p, 4 * p, "#a78bfa"); // ช่วงไหล่ลาเวนเดอร์
+            px(ox - 7 * p, oy + 19 * p, 14 * p, 5 * p, "#7e22ce"); // ตัวกระโปรง
+            px(ox - 8 * p, oy + 22 * p, 16 * p, 3 * p, "#c084fc"); // ระบายลูกไม้
+            px(ox - 8 * p, oy + 24 * p, 16 * p, 2 * p, "#2e1065"); // ขอบลูกไม้เข้ม
+            px(ox - 2 * p, oy + 17 * p, 4 * p, 2 * p, "#3b0764");  // โบว์หน้าอก
+            px(ox - 1 * p, oy + 17 * p, 2 * p, 2 * p, "#f5d0fe");  // จี้เพชรกลางอก
+
+            // ขาและรองเท้าสายรัดสีม่วงเข้มผูกโบว์ (นั่งห้อยขาบนท่าน้ำ)
+            px(ox - 3 * p, oy + 25 * p, 2 * p, 5 * p, "#fde6ef");
+            px(ox + 1 * p, oy + 25 * p, 2 * p, 5 * p, "#fde6ef");
+            px(ox - 4 * p, oy + 29 * p, 3 * p, 2 * p, "#2e1065"); // รองเท้าซ้าย
+            px(ox + 1 * p, oy + 29 * p, 3 * p, 2 * p, "#2e1065"); // รองเท้าขวา
+            px(ox - 3 * p, oy + 29 * p, 1 * p, 1 * p, "#f472b6"); // โบว์รองเท้าซ้าย
+            px(ox + 2 * p, oy + 29 * p, 1 * p, 1 * p, "#f472b6"); // โบว์รองเท้าขวา
+
+            // โชคเกอร์สีม่วง
+            px(ox - 3 * p, oy + 15 * p, 6 * p, 1 * p, "#2e1065");
+            px(ox - 1 * p, oy + 15 * p, 2 * p, 1 * p, "#e879f9");
+
+            // ใบหน้าจิบิ
+            px(ox - 7 * p, oy + 6 * p, 14 * p, 9 * p, "#fff1f5");
+            px(ox - 6 * p, oy + 14 * p, 12 * p, 1 * p, "#ffe4ec");
+
+            // แก้มอมชมพูระเรื่อ
+            px(ox - 6 * p, oy + 12 * p, 2 * p, 1 * p, "#f9a8d4");
+            px(ox + 4 * p, oy + 12 * p, 2 * p, 1 * p, "#f9a8d4");
+
+            // ดวงตากลมโตสีม่วงดำ พร้อมประกายแสงดาว
+            px(ox - 5 * p, oy + 9 * p, 3 * p, 3 * p, "#1e0836");
+            px(ox + 2 * p, oy + 9 * p, 3 * p, 3 * p, "#1e0836");
+            px(ox - 5 * p, oy + 9 * p, 1 * p, 1 * p, "#ffffff");
+            px(ox + 2 * p, oy + 9 * p, 1 * p, 1 * p, "#ffffff");
+            px(ox - 3 * p, oy + 11 * p, 1 * p, 1 * p, "#e879f9");
+            px(ox + 4 * p, oy + 11 * p, 1 * p, 1 * p, "#e879f9");
+
+            // ผมหน้าม้าและศีรษะ
+            px(ox - 8 * p, oy, 16 * p, 7 * p, "#4c1d6e");
+            px(ox - 9 * p, oy + 2 * p, 18 * p, 4 * p, "#3b1559");
+            px(ox - 8 * p, oy + 6 * p, 3 * p, 5 * p, "#4c1d6e");
+            px(ox + 5 * p, oy + 6 * p, 3 * p, 5 * p, "#4c1d6e");
+            px(ox - 2 * p, oy + 6 * p, 3 * p, 2 * p, "#581c87"); // ปอยผมกลาง
+            px(ox - 6 * p, oy + 2 * p, 2 * p, 1 * p, "#a855f7"); // แสงผม
+            px(ox + 2 * p, oy + 2 * p, 3 * p, 1 * p, "#a855f7");
+
+            // โบว์ผูกผมสีม่วงเข้มด้านขวา + จี้พระจันทร์เสี้ยวสีทอง
+            px(ox + 3 * p, oy - 2 * p, 6 * p, 4 * p, "#3b0764");
+            px(ox + 4 * p, oy - 1 * p, 4 * p, 2 * p, "#6b21a8");
+            px(ox + 5 * p, oy - 1 * p, 2 * p, 2 * p, "#f5d0fe"); // จี้เพชร
+            px(ox + 8 * p, oy + 2 * p, 2 * p, 2 * p, "#fde047"); // จี้พระจันทร์ห้อย
+
+            // คันเบ็ดตกปลา
+            const rodStartX = ox + 5 * p;
+            const rodStartY = oy + 18 * p;
+            const rodEndX = ox + 20 * p;
+            const rodEndY = oy + 10 * p + Math.sin(t * 2.8) * 1.5;
+
+            ctx.strokeStyle = "#fde68a";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(rodStartX, rodStartY);
+            ctx.lineTo(rodEndX, rodEndY);
+            ctx.stroke();
+
+            // อัปเดตจุดปล่อยสายเบ็ด
+            hook.originX = rodEndX;
+            hook.originY = rodEndY;
+        }
+
+        // วาดปลาพิกเซลอาร์ตแต่ละชนิด
+        function drawFish(f, t) {
+            ctx.save();
+            ctx.translate(Math.round(f.x), Math.round(f.y));
+            if (f.dir === -1) ctx.scale(-1, 1);
+
+            const wag = Math.sin(t * 8 + f.wobblePhase) * 2;
+            const p = 3;
+
+            switch (f.type) {
+                case 'pink':
+                    px(-4*p, -2*p, 7*p, 4*p, "#f9a8d4");
+                    px(-2*p, -3*p, 4*p, 6*p, "#f472b6");
+                    px(-7*p, -2*p + wag, 3*p, 4*p, "#fbcfe8"); // หาง
+                    px(1*p, -1*p, 1*p, 1*p, "#3b0764"); // ตา
+                    break;
+                case 'purple':
+                    px(-5*p, -2*p, 9*p, 4*p, "#c084fc");
+                    px(-2*p, -4*p, 5*p, 8*p, "#9333ea");
+                    px(-8*p, -3*p + wag, 3*p, 6*p, "#e879f9");
+                    px(2*p, -1*p, 1*p, 1*p, "#ffffff");
+                    break;
+                case 'silver':
+                    px(-6*p, -2*p, 11*p, 4*p, "#e0e7ff");
+                    px(-3*p, -3*p, 6*p, 6*p, "#a5b4fc");
+                    px(-9*p, -3*p + wag, 3*p, 6*p, "#c7d2fe");
+                    px(3*p, -1*p, 1*p, 1*p, "#1e1b4b");
+                    break;
+                case 'star':
+                    px(-2*p, -5*p, 4*p, 10*p, "#fde047");
+                    px(-5*p, -2*p, 10*p, 4*p, "#facc15");
+                    px(-3*p, -3*p, 6*p, 6*p, "#fef08a");
+                    px(-1*p, -1*p, 2*p, 2*p, "#ca8a04");
+                    break;
+                case 'chest':
+                    px(-6*p, -4*p, 12*p, 8*p, "#92400e");
+                    px(-6*p, -4*p, 12*p, 3*p, "#b45309");
+                    px(-6*p, -1*p, 12*p, 2*p, "#fde047");
+                    px(-1*p, -2*p, 2*p, 3*p, "#fef08a");
+                    break;
+                case 'crown':
+                    // ปลามงกุฎแห่งจันทรา (Legendary!)
+                    px(-7*p, -3*p, 13*p, 6*p, "#f5d0fe");
+                    px(-4*p, -4*p, 8*p, 8*p, "#d946ef");
+                    px(-11*p, -4*p + wag, 4*p, 8*p, "#f9a8d4");
+                    px(0*p, -7*p, 5*p, 3*p, "#fde047"); // มงกุฎทอง
+                    px(1*p, -8*p, 1*p, 1*p, "#ffffff");
+                    px(3*p, -8*p, 1*p, 1*p, "#ffffff");
+                    px(3*p, -1*p, 2*p, 2*p, "#1e0836");
+                    break;
+                case 'trash':
+                    // รองเท้าเก่า
+                    px(-4*p, -4*p, 5*p, 7*p, "#57534e");
+                    px(-4*p, 0*p, 10*p, 4*p, "#44403c");
+                    px(-3*p, 3*p, 9*p, 1*p, "#292524");
+                    break;
+            }
+            ctx.restore();
+        }
+
+        // วาดพื้นหลังของแต่ละด่าน
+        function drawBackground(stage, t) {
+            // ท้องฟ้า
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, waterSurfaceY);
+            skyGrad.addColorStop(0, stage.skyTop);
+            skyGrad.addColorStop(0.55, stage.skyMid);
+            skyGrad.addColorStop(1, stage.skyBot);
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, width, waterSurfaceY);
+
+            // ดวงดาวระยิบระยับ
+            stars.forEach(s => {
+                const alpha = 0.4 + 0.6 * Math.abs(Math.sin(t * s.speed + s.phase));
+                ctx.fillStyle = `rgba(255, 250, 255, ${alpha.toFixed(2)})`;
+                ctx.fillRect(Math.round(s.x), Math.round(s.y), s.size, s.size);
+            });
+
+            // พระจันทร์เสี้ยว
+            drawCrescentMoon(width * 0.16, waterSurfaceY * 0.36, 32, stage.moonColor, stage.skyTop);
+
+            // เสาหินโค้งสไตล์โกธิคสำหรับด่าน 3 และ 5
+            if (stage.theme === 'crystal' || stage.theme === 'sanctuary') {
+                ctx.fillStyle = 'rgba(28, 12, 52, 0.55)';
+                ctx.fillRect(width * 0.06, 0, 28, waterSurfaceY);
+                ctx.fillRect(width * 0.90, 0, 28, waterSurfaceY);
+                ctx.fillRect(width * 0.04, waterSurfaceY - 22, 46, 22);
+                ctx.fillRect(width * 0.88, waterSurfaceY - 22, 46, 22);
+            }
+
+            // ผืนน้ำ
+            const waterGrad = ctx.createLinearGradient(0, waterSurfaceY, 0, height);
+            waterGrad.addColorStop(0, stage.waterTop);
+            waterGrad.addColorStop(1, stage.waterBot);
+            ctx.fillStyle = waterGrad;
+            ctx.fillRect(0, waterSurfaceY, width, height - waterSurfaceY);
+
+            // คลื่นผิวน้ำกระเพื่อมสีลาเวนเดอร์
+            ctx.fillStyle = 'rgba(240, 171, 252, 0.32)';
+            for (let x = 0; x < width; x += 24) {
+                const wy = waterSurfaceY + Math.sin(t * 2.5 + x * 0.04) * 3;
+                ctx.fillRect(x, Math.round(wy), 18, 4);
+            }
+
+            // ท่าเรือไม้ริมน้ำตรงกลาง
+            const pierW = Math.min(260, width * 0.52);
+            const pierX = (width - pierW) / 2;
+            const pierY = waterSurfaceY - 10;
+
+            px(pierX + 18, pierY + 12, 16, 48, "#2e1065");
+            px(pierX + pierW - 34, pierY + 12, 16, 48, "#2e1065");
+            px(pierX, pierY, pierW, 16, "#4c1d6e");
+            px(pierX, pierY, pierW, 4, "#c084fc");
+            px(pierX - 6, pierY - 2, pierW + 12, 3, "#7e22ce");
+        }
+
+        /* =====================================================================
+           Loop หลักของเกม (Update & Render)
+           ===================================================================== */
+        function update(dt) {
+            timeAccum += dt;
+            const stage = STAGES[currentStageIndex];
+
+            // อัปเดตกลีบกุหลาบม่วงที่ลอยไปมา
+            petals.forEach(p => {
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.angle += dt * 1.5;
+                if (p.y > height + 20 || p.x > width + 20) {
+                    p.x = Math.random() * width * 0.8 - 40;
+                    p.y = -20;
+                }
+            });
+
+            // อัปเดตปลา
+            fishes.forEach(f => {
+                if (hook.caughtFish === f) return;
+                f.x += f.dir * f.speed * dt;
+                f.y = f.baseY + Math.sin(timeAccum * 3 + f.wobblePhase) * 6;
+                if (f.dir === 1 && f.x > width + 60) f.x = -50;
+                if (f.dir === -1 && f.x < -60) f.x = width + 50;
+            });
+
+            // อัปเดตระบบเบ็ดตกปลาเมื่อกำลังเล่น
+            if (gameState === 'PLAYING') {
+                if (hook.state === 'SWING') {
+                    hook.angle += hook.swingDir * hook.swingSpeed * dt;
+                    if (hook.angle > 1.15) { hook.angle = 1.15; hook.swingDir = -1; }
+                    if (hook.angle < -1.15) { hook.angle = -1.15; hook.swingDir = 1; }
+                    hook.length = hook.baseLength;
+                } else if (hook.state === 'CASTING') {
+                    hook.length += 420 * dt;
+                    const hx = hook.originX + Math.sin(hook.angle) * hook.length;
+                    const hy = hook.originY + Math.cos(hook.angle) * hook.length;
+
+                    // ตรวจชนขอบจอ
+                    if (hx < 10 || hx > width - 10 || hy > height - 12 || hook.length >= hook.maxLength) {
+                        hook.state = 'REELING';
+                    } else {
+                        // ตรวจชนปลา
+                        for (let i = 0; i < fishes.length; i++) {
+                            const f = fishes[i];
+                            if (Math.hypot(hx - f.x, hy - f.y) <= f.radius + 10) {
+                                hook.caughtFish = f;
+                                hook.state = 'REELING';
+                                break;
+                            }
+                        }
+                    }
+                } else if (hook.state === 'REELING') {
+                    const reelSpeed = hook.caughtFish ? (320 / hook.caughtFish.weight) : 480;
+                    hook.length -= reelSpeed * dt;
+                    if (hook.length <= hook.baseLength) {
+                        hook.length = hook.baseLength;
+                        hook.state = 'SWING';
+                        if (hook.caughtFish) {
+                            const caught = hook.caughtFish;
+                            score = Math.max(0, score + caught.score);
+                            const color = caught.score >= 100 ? '#fde047' : (caught.score > 0 ? '#f9a8d4' : '#f87171');
+                            const sign = caught.score >= 0 ? '+' : '';
+                            addFloatingText(hook.originX, hook.originY - 18, `${sign}${caught.score} ${FISH_TYPES[caught.type].name}`, color);
+                            addBurstParticles(hook.originX, hook.originY, color, caught.score >= 100 ? 18 : 10);
+
+                            if (caught.score >= 100) SFX.catchRare();
+                            else if (caught.score > 0) SFX.catchSmall();
+                            else SFX.catchTrash();
+
+                            // ลบปลาที่จับได้และสร้างตัวใหม่แทน
+                            fishes = fishes.filter(item => item !== caught);
+                            spawnFish(stage, false);
+                            hook.caughtFish = null;
+
+                            updateHud();
+                            if (score >= stage.target) {
+                                finishStage();
+                            }
+                        }
+                    }
+                }
+            }
+
+            // คำนวณตำแหน่งปลายตะขอ
+            hook.x = hook.originX + Math.sin(hook.angle) * hook.length;
+            hook.y = hook.originY + Math.cos(hook.angle) * hook.length;
+            if (hook.caughtFish) {
+                hook.caughtFish.x = hook.x;
+                hook.caughtFish.y = hook.y + 8;
+            }
+
+            // อัปเดตตัวเลขคะแนนลอย
+            floatingTexts = floatingTexts.filter(ft => {
+                ft.y -= 42 * dt;
+                ft.life -= dt;
+                return ft.life > 0;
+            });
+
+            // อัปเดตพลุพิกเซล
+            particles = particles.filter(pt => {
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.life -= dt;
+                return pt.life > 0;
+            });
+        }
+
+        function render() {
+            const stage = STAGES[currentStageIndex];
+            drawBackground(stage, timeAccum);
+
+            // วาดตัวละครหลักบนท่าน้ำ
+            drawHeroine(width / 2, waterSurfaceY - 10, timeAccum);
+
+            // วาดสายเบ็ดและตะขอ
+            ctx.strokeStyle = 'rgba(255, 240, 255, 0.9)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(hook.originX, hook.originY);
+            ctx.lineTo(hook.x, hook.y);
+            ctx.stroke();
+
+            // ตะขอเบ็ดสีทองอ่อน
+            px(hook.x - 4, hook.y - 2, 8, 8, "#fde047");
+            px(hook.x - 2, hook.y + 4, 6, 4, "#f59e0b");
+
+            // วาดปลาทั้งหมดในน้ำ
+            fishes.forEach(f => drawFish(f, timeAccum));
+
+            // วาดกลีบกุหลาบม่วงลอยผ่านหน้าจอ
+            petals.forEach(p => {
+                ctx.save();
+                ctx.translate(Math.round(p.x), Math.round(p.y));
+                ctx.rotate(p.angle);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.7);
+                ctx.restore();
+            });
+
+            // วาดพลุพิกเซล
+            particles.forEach(pt => {
+                ctx.globalAlpha = Math.max(0, pt.life);
+                px(pt.x, pt.y, pt.size, pt.size, pt.color);
+            });
+            ctx.globalAlpha = 1;
+
+            // วาดตัวเลขคะแนนลอย
+            ctx.textAlign = 'center';
+            floatingTexts.forEach(ft => {
+                ctx.globalAlpha = Math.min(1, ft.life / ft.maxLife);
+                ctx.font = 'bold 18px Mali, sans-serif';
+                ctx.fillStyle = '#2e1065';
+                ctx.fillText(ft.text, ft.x + 2, ft.y + 2);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+            });
+            ctx.globalAlpha = 1;
+        }
+
+        function gameLoop(timestamp) {
+            if (!lastFrameTime) lastFrameTime = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastFrameTime) / 1000);
+            lastFrameTime = timestamp;
+
+            if (gameState !== 'PAUSED') {
+                update(dt);
+            }
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // เริ่มต้นเกมเมื่อโหลดหน้าเสร็จ
+        window.onload = function () {
+            populateFishes(STAGES[0]);
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
